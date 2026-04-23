@@ -1,249 +1,359 @@
-<!doctype html>
-<html lang="en">
-    <head>
-        <meta charset="utf-8">
-        <meta http-equiv="X-UA-Compatible" content="IE=edge">
-        <meta name="viewport" content="initial-scale=1,user-scalable=no,maximum-scale=1,width=device-width">
-        <meta name="mobile-web-app-capable" content="yes">
-        <meta name="apple-mobile-web-app-capable" content="yes">
-        <link rel="stylesheet" href="css/leaflet.css">
-        <link rel="stylesheet" href="css/L.Control.Layers.Tree.css">
-        <link rel="stylesheet" href="css/L.Control.Locate.min.css">
-        <link rel="stylesheet" href="css/qgis2web.css">
-        <link rel="stylesheet" href="css/fontawesome-all.min.css">
-        <link rel="stylesheet" href="css/leaflet.photon.css">
-        <link rel="stylesheet" href="css/leaflet-measure.css">
-        <style>
-        html, body, #map {
-            width: 100%;
-            height: 100%;
-            padding: 0;
-            margin: 0;
-        }
-        </style>
-        <title></title>
-    </head>
-    <body>
-        <div id="map">
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>WebGIS Pemukiman Sorosutan</title>
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,700;1,400&display=swap" rel="stylesheet"/>
+  <style>
+    :root {
+      --p0: #fff5f8;
+      --p1: #ffe4ef;
+      --p2: #ffb3d1;
+      --p3: #ff80b0;
+      --p4: #e84d8a;
+      --p5: #c23070;
+      --text: #2d0f1e;
+      --muted: #8a4060;
+      --faint: #c490a8;
+      --glass: rgba(255,255,255,0.65);
+      --gbdr: rgba(255,179,209,0.35);
+    }
+
+    *, *::before, *::after { margin:0; padding:0; box-sizing:border-box; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Poppins', sans-serif;
+      background: var(--p0);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ── Mesh Background ── */
+    body::before {
+      content: '';
+      position: fixed; inset: 0; z-index: 0;
+      background:
+        radial-gradient(ellipse 60% 50% at 15% 10%, #ffc2db88 0%, transparent 70%),
+        radial-gradient(ellipse 50% 60% at 85% 20%, #ffd6e7aa 0%, transparent 65%),
+        radial-gradient(ellipse 70% 40% at 50% 90%, #ffb3d166 0%, transparent 70%),
+        radial-gradient(ellipse 40% 50% at 90% 80%, #ffc2db55 0%, transparent 60%);
+      animation: meshMove 18s ease-in-out infinite alternate;
+    }
+    @keyframes meshMove {
+      0%   { opacity: 1; }
+      50%  { opacity: 0.75; }
+      100% { opacity: 1; }
+    }
+
+    /* Floating petal shapes */
+    .petals { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .petal {
+      position: absolute;
+      border-radius: 60% 40% 55% 45%;
+      opacity: 0.18;
+      animation: petalDrift linear infinite;
+    }
+    .petal:nth-child(1)  { width:180px;height:180px;background:var(--p3);top:-60px;left:8%;animation-duration:22s;animation-delay:0s; }
+    .petal:nth-child(2)  { width:120px;height:120px;background:var(--p4);top:30%;left:80%;animation-duration:28s;animation-delay:-8s; }
+    .petal:nth-child(3)  { width:220px;height:200px;background:var(--p2);top:65%;left:-40px;animation-duration:25s;animation-delay:-14s; }
+    .petal:nth-child(4)  { width:90px;height:90px;background:var(--p3);top:80%;left:75%;animation-duration:20s;animation-delay:-5s; }
+    .petal:nth-child(5)  { width:150px;height:130px;background:var(--p2);top:45%;left:45%;animation-duration:30s;animation-delay:-18s; }
+    @keyframes petalDrift {
+      0%   { transform: translate(0,0) rotate(0deg) scale(1); }
+      33%  { transform: translate(30px,-20px) rotate(120deg) scale(1.05); }
+      66%  { transform: translate(-20px,30px) rotate(240deg) scale(0.95); }
+      100% { transform: translate(0,0) rotate(360deg) scale(1); }
+    }
+
+    /* ── Navbar ── */
+    nav {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 999;
+      height: 64px;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 2rem;
+      background: rgba(255,255,255,0.72);
+      backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--gbdr);
+      box-shadow: 0 2px 20px rgba(232,77,138,0.08);
+    }
+    .nav-brand {
+      display: flex; align-items: center; gap: 0.65rem;
+    }
+    .nav-icon {
+      width: 34px; height: 34px;
+      background: linear-gradient(135deg, var(--p3), var(--p4));
+      border-radius: 10px;
+      display: grid; place-items: center;
+      font-size: 1rem;
+      box-shadow: 0 4px 12px rgba(232,77,138,0.28);
+      flex-shrink: 0;
+    }
+    .nav-title {
+      font-family: 'Playfair Display', serif;
+      font-size: 1rem; color: var(--text);
+      line-height: 1.1;
+    }
+    .nav-title small {
+      display: block;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.62rem; font-weight: 500;
+      color: var(--faint); letter-spacing: 0.06em;
+    }
+    .nav-links { display: flex; gap: 0.5rem; }
+    .nav-pill {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      padding: 0.38rem 1rem;
+      border-radius: 50px; font-size: 0.76rem; font-weight: 600;
+      text-decoration: none; border: none; cursor: pointer;
+      font-family: 'Poppins', sans-serif;
+      transition: all 0.22s cubic-bezier(.34,1.56,.64,1);
+    }
+    .nav-pill-ghost {
+      background: transparent; color: var(--p4);
+      border: 1.5px solid var(--p2);
+    }
+    .nav-pill-ghost:hover {
+      background: var(--p1); border-color: var(--p3);
+      transform: translateY(-2px);
+      box-shadow: 0 4px 12px rgba(232,77,138,0.15);
+    }
+
+    /* ── Main Layout ── */
+    main {
+      position: relative; z-index: 1;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 7rem 1.5rem 3rem;
+    }
+
+    /* ── Hero Card ── */
+    .hero {
+      max-width: 700px; width: 100%;
+      display: flex; flex-direction: column; align-items: center;
+      gap: 1.8rem;
+      animation: heroIn 0.9s cubic-bezier(.22,1,.36,1) both;
+    }
+    @keyframes heroIn {
+      from { opacity:0; transform: translateY(44px); }
+      to   { opacity:1; transform: translateY(0); }
+    }
+
+    /* Top pill badge */
+    .tag {
+      display: inline-flex; align-items: center; gap: 0.4rem;
+      padding: 0.35rem 1.1rem;
+      background: linear-gradient(135deg, var(--p1), #ffe8f3);
+      border: 1px solid var(--p2);
+      border-radius: 50px;
+      font-size: 0.7rem; font-weight: 700;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--p4);
+    }
+
+    /* Main glass card */
+    .card {
+      width: 100%;
+      background: var(--glass);
+      backdrop-filter: blur(24px);
+      border: 1.5px solid var(--gbdr);
+      border-radius: 32px;
+      padding: 2.8rem 2.8rem 2.4rem;
+      box-shadow:
+        0 8px 40px rgba(232,77,138,0.12),
+        0 1px 0 rgba(255,255,255,0.8) inset;
+      text-align: center;
+    }
+
+    .card-eyebrow {
+      font-size: 0.7rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.14em;
+      color: var(--p3); margin-bottom: 0.6rem;
+    }
+
+    .card-title {
+      font-family: 'Playfair Display', serif;
+      font-size: clamp(1.9rem, 5vw, 2.9rem);
+      line-height: 1.15; color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+    .card-title em {
+      font-style: italic; color: var(--p4);
+    }
+
+    .card-sub {
+      font-size: 0.9rem; color: var(--muted);
+      font-weight: 400; margin-bottom: 2rem;
+    }
+
+    /* Divider */
+    .rule {
+      width: 48px; height: 3px;
+      background: linear-gradient(90deg, var(--p3), var(--p2));
+      border-radius: 2px;
+      margin: 0 auto 1.8rem;
+    }
+
+    /* Info grid */
+    .info-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      gap: 0.75rem; margin-bottom: 2.2rem;
+    }
+    .info-tile {
+      background: rgba(255,255,255,0.78);
+      border: 1px solid rgba(255,179,209,0.30);
+      border-radius: 16px;
+      padding: 0.85rem 1rem;
+      text-align: left;
+      transition: transform 0.2s, box-shadow 0.2s;
+      cursor: default;
+    }
+    .info-tile:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 6px 22px rgba(232,77,138,0.14);
+    }
+    .tile-label {
+      font-size: 0.62rem; font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.1em;
+      color: var(--p3); margin-bottom: 0.25rem;
+    }
+    .tile-value {
+      font-size: 0.88rem; font-weight: 600; color: var(--text);
+    }
+
+    /* CTA buttons */
+    .cta {
+      display: flex; gap: 0.85rem; justify-content: center; flex-wrap: wrap;
+    }
+    .btn {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.82rem 2rem; border-radius: 50px;
+      font-family: 'Poppins', sans-serif;
+      font-size: 0.88rem; font-weight: 700;
+      text-decoration: none; border: none; cursor: pointer;
+      transition: all 0.28s cubic-bezier(.34,1.56,.64,1);
+      position: relative; overflow: hidden;
+    }
+    .btn-fill {
+      background: linear-gradient(135deg, var(--p3), var(--p4));
+      color: #fff;
+      box-shadow: 0 6px 22px rgba(232,77,138,0.32);
+    }
+    .btn-fill::before {
+      content: '';
+      position: absolute; inset: 0;
+      background: rgba(255,255,255,0);
+      transition: background 0.2s;
+    }
+    .btn-fill:hover { transform: translateY(-3px) scale(1.02); box-shadow: 0 10px 30px rgba(232,77,138,0.42); }
+    .btn-fill:hover::before { background: rgba(255,255,255,0.12); }
+    .btn-fill:active { transform: scale(0.98); }
+
+    .btn-outline {
+      background: rgba(255,255,255,0.85);
+      color: var(--p4);
+      border: 2px solid var(--p2);
+    }
+    .btn-outline:hover {
+      background: var(--p1); border-color: var(--p3);
+      transform: translateY(-3px) scale(1.02);
+      box-shadow: 0 8px 24px rgba(232,77,138,0.18);
+    }
+
+    /* ── Footer ── */
+    footer {
+      position: relative; z-index: 1;
+      text-align: center;
+      padding: 1.2rem 1rem 2rem;
+      font-size: 0.75rem; color: var(--faint);
+    }
+    footer span { color: var(--p4); }
+
+    /* ── Responsive ── */
+    @media (max-width: 480px) {
+      nav { padding: 0 1rem; }
+      .nav-links { gap: 0.35rem; }
+      .nav-pill { padding: 0.32rem 0.75rem; font-size: 0.7rem; }
+      .card { padding: 2rem 1.3rem 1.8rem; border-radius: 22px; }
+      .info-grid { grid-template-columns: 1fr; gap: 0.6rem; }
+      .cta { flex-direction: column; align-items: stretch; }
+      .btn { justify-content: center; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Floating petal shapes -->
+  <div class="petals">
+    <div class="petal"></div><div class="petal"></div><div class="petal"></div>
+    <div class="petal"></div><div class="petal"></div>
+  </div>
+
+  <!-- Navbar -->
+  <nav>
+    <div class="nav-brand">
+      <div class="nav-icon">🌸</div>
+      <div class="nav-title">
+        WebGIS Sorosutan
+        <small>Kota Yogyakarta</small>
+      </div>
+    </div>
+    <div class="nav-links">
+      <a href="manual.html" class="nav-pill nav-pill-ghost">🗺 Maps Manual</a>
+      <a href="qgis2web.html" class="nav-pill nav-pill-ghost">🛰 QGIS2Web</a>
+    </div>
+  </nav>
+
+  <!-- Hero -->
+  <main>
+    <div class="hero">
+      <div class="tag">✦ Project UTS &nbsp;·&nbsp; SIG Internet ✦</div>
+
+      <div class="card">
+        <div class="card-eyebrow">WebGIS Informatif</div>
+        <h1 class="card-title">
+          Pemukiman <em>Sorosutan</em><br/>Kota Yogyakarta
+        </h1>
+        <p class="card-sub">Visualisasi spasial bangunan &amp; fasilitas kawasan Sorosutan</p>
+
+        <div class="rule"></div>
+
+        <div class="info-grid">
+          <div class="info-tile">
+            <div class="tile-label">👩‍🎓 Nama</div>
+            <div class="tile-value">Ilma Nugraheni</div>
+          </div>
+          <div class="info-tile">
+            <div class="tile-label">🔖 NIM</div>
+            <div class="tile-value">117230021</div>
+          </div>
+          <div class="info-tile">
+            <div class="tile-label">📚 Mata Kuliah</div>
+            <div class="tile-value">SIG Internet</div>
+          </div>
+          <div class="info-tile">
+            <div class="tile-label">📋 Tugas</div>
+            <div class="tile-value">Project UTS</div>
+          </div>
         </div>
-        <script src="js/qgis2web_expressions.js"></script>
-        <script src="js/leaflet.js"></script>
-        <script src="js/L.Control.Layers.Tree.min.js"></script>
-        <script src="js/L.Control.Locate.min.js"></script>
-        <script src="js/leaflet.rotatedMarker.js"></script>
-        <script src="js/leaflet.pattern.js"></script>
-        <script src="js/leaflet-hash.js"></script>
-        <script src="js/Autolinker.min.js"></script>
-        <script src="js/rbush.min.js"></script>
-        <script src="js/labelgun.min.js"></script>
-        <script src="js/labels.js"></script>
-        <script src="js/leaflet.photon.js"></script>
-        <script src="js/leaflet-measure.js"></script>
-        <script src="data/BangunanRumah2_1.js"></script>
-        <script>
-        var highlightLayer;
-        function highlightFeature(e) {
-            highlightLayer = e.target;
 
-            if (e.target.feature.geometry.type === 'LineString' || e.target.feature.geometry.type === 'MultiLineString') {
-              highlightLayer.setStyle({
-                color: 'rgba(255, 255, 0, 1.00)',
-              });
-            } else {
-              highlightLayer.setStyle({
-                fillColor: 'rgba(255, 255, 0, 1.00)',
-                fillOpacity: 1
-              });
-            }
-        }
-        var map = L.map('map', {
-            zoomControl:false, maxZoom:28, minZoom:1
-        }).fitBounds([[-7.8329731141192855,110.36753181230718],[-7.8121534664895655,110.38183313596721]]);
-        var hash = new L.Hash(map);
-        map.attributionControl.setPrefix('<a href="https://github.com/tomchadwin/qgis2web" target="_blank">qgis2web</a> &middot; <a href="https://leafletjs.com" title="A JS library for interactive maps">Leaflet</a> &middot; <a href="https://qgis.org">QGIS</a>');
-        var autolinker = new Autolinker({truncate: {length: 30, location: 'smart'}});
-        // remove popup's row if "visible-with-data"
-        function removeEmptyRowsFromPopupContent(content, feature) {
-         var tempDiv = document.createElement('div');
-         tempDiv.innerHTML = content;
-         var rows = tempDiv.querySelectorAll('tr');
-         for (var i = 0; i < rows.length; i++) {
-             var td = rows[i].querySelector('td.visible-with-data');
-             var key = td ? td.id : '';
-             if (td && td.classList.contains('visible-with-data') && feature.properties[key] == null) {
-                 rows[i].parentNode.removeChild(rows[i]);
-             }
-         }
-         return tempDiv.innerHTML;
-        }
-        // modify popup if contains media
-        function addClassToPopupIfMedia(content, popup) {
-            var tempDiv = document.createElement('div');
-            tempDiv.innerHTML = content;
-            var imgTd = tempDiv.querySelector('td img');
-            if (imgTd) {
-                var src = imgTd.getAttribute('src');
-                if (/\.(jpg|jpeg|png|gif|bmp|webp|avif)$/i.test(src)) {
-                    popup._contentNode.classList.add('media');
-                    setTimeout(function() {
-                        popup.update();
-                    }, 10);
-                } else if (/\.(mp3|wav|ogg|aac)$/i.test(src)) {
-                    var audio = document.createElement('audio');
-                    audio.controls = true;
-                    audio.src = src;
-                    imgTd.parentNode.replaceChild(audio, imgTd);
-                    popup._contentNode.classList.add('media');
-                    setTimeout(function() {
-                        popup.setContent(tempDiv.innerHTML);
-                        popup.update();
-                    }, 10);
-                } else if (/\.(mp4|webm|ogg|mov)$/i.test(src)) {
-                    var video = document.createElement('video');
-                    video.controls = true;
-                    video.src = src;
-                    video.style.width = "400px";
-                    video.style.height = "300px";
-                    video.style.maxHeight = "60vh";
-                    video.style.maxWidth = "60vw";
-                    imgTd.parentNode.replaceChild(video, imgTd);
-                    popup._contentNode.classList.add('media');
-                    // Aggiorna il popup quando il video carica i metadati
-                    video.addEventListener('loadedmetadata', function() {
-                        popup.update();
-                    });
-                    setTimeout(function() {
-                        popup.setContent(tempDiv.innerHTML);
-                        popup.update();
-                    }, 10);
-                } else {
-                    popup._contentNode.classList.remove('media');
-                }
-            } else {
-                popup._contentNode.classList.remove('media');
-            }
-        }
-        var zoomControl = L.control.zoom({
-            position: 'topleft'
-        }).addTo(map);
-        L.control.locate({locateOptions: {maxZoom: 19}}).addTo(map);
-        var measureControl = new L.Control.Measure({
-            position: 'topleft',
-            primaryLengthUnit: 'meters',
-            secondaryLengthUnit: 'kilometers',
-            primaryAreaUnit: 'sqmeters',
-            secondaryAreaUnit: 'hectares'
-        });
-        measureControl.addTo(map);
-        document.getElementsByClassName('leaflet-control-measure-toggle')[0].innerHTML = '';
-        document.getElementsByClassName('leaflet-control-measure-toggle')[0].className += ' fas fa-ruler';
-        var bounds_group = new L.featureGroup([]);
-        function setBounds() {
-        }
-        map.createPane('pane_GoogleSatelliteHybrid_0');
-        map.getPane('pane_GoogleSatelliteHybrid_0').style.zIndex = 400;
-        var layer_GoogleSatelliteHybrid_0 = L.tileLayer('https://mt1.google.com/vt/lyrs=y&x={x}&y={y}&z={z}', {
-            pane: 'pane_GoogleSatelliteHybrid_0',
-            opacity: 1.0,
-            attribution: '',
-            minZoom: 1,
-            maxZoom: 28,
-            minNativeZoom: 0,
-            maxNativeZoom: 19
-        });
-        layer_GoogleSatelliteHybrid_0;
-        map.addLayer(layer_GoogleSatelliteHybrid_0);
-        function pop_BangunanRumah2_1(feature, layer) {
-            layer.on({
-                mouseout: function(e) {
-                    for (var i in e.target._eventParents) {
-                        if (typeof e.target._eventParents[i].resetStyle === 'function') {
-                            e.target._eventParents[i].resetStyle(e.target);
-                        }
-                    }
-                },
-                mouseover: highlightFeature,
-            });
-            var popupContent = '<table>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['full_id'] !== null ? autolinker.link(String(feature.properties['full_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['osm_id'] !== null ? autolinker.link(String(feature.properties['osm_id']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['osm_type'] !== null ? autolinker.link(String(feature.properties['osm_type']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['building'] !== null ? autolinker.link(String(feature.properties['building']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['layer'] !== null ? autolinker.link(String(feature.properties['layer']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['name'] !== null ? autolinker.link(String(feature.properties['name']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['amenity'] !== null ? autolinker.link(String(feature.properties['amenity']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <td colspan="2">' + (feature.properties['type'] !== null ? autolinker.link(String(feature.properties['type']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                    <tr>\
-                        <th scope="row">Tinggi</th>\
-                        <td>' + (feature.properties['Tinggi'] !== null ? autolinker.link(String(feature.properties['Tinggi']).replace(/'/g, '\'').toLocaleString()) : '') + '</td>\
-                    </tr>\
-                </table>';
-            var content = removeEmptyRowsFromPopupContent(popupContent, feature);
-			layer.on('popupopen', function(e) {
-				addClassToPopupIfMedia(content, e.popup);
-			});
-			layer.bindPopup(content, { maxHeight: 400 });
-        }
+        <div class="cta">
+          <a href="manual.html" class="btn btn-fill">
+            <span>🗺</span> Maps Manual
+          </a>
+          <a href="qgis2web.html" class="btn btn-outline">
+            <span>🛰</span> Maps QGIS2Web
+          </a>
+        </div>
+      </div>
+    </div>
+  </main>
 
-        function style_BangunanRumah2_1_0() {
-            return {
-                pane: 'pane_BangunanRumah2_1',
-                opacity: 1,
-                color: 'rgba(35,35,35,1.0)',
-                dashArray: '',
-                lineCap: 'butt',
-                lineJoin: 'miter',
-                weight: 1.0, 
-                fill: true,
-                fillOpacity: 1,
-                fillColor: 'rgba(183,72,75,1.0)',
-                interactive: true,
-            }
-        }
-        map.createPane('pane_BangunanRumah2_1');
-        map.getPane('pane_BangunanRumah2_1').style.zIndex = 401;
-        map.getPane('pane_BangunanRumah2_1').style['mix-blend-mode'] = 'normal';
-        var layer_BangunanRumah2_1 = new L.geoJson(json_BangunanRumah2_1, {
-            attribution: '',
-            interactive: true,
-            dataVar: 'json_BangunanRumah2_1',
-            layerName: 'layer_BangunanRumah2_1',
-            pane: 'pane_BangunanRumah2_1',
-            onEachFeature: pop_BangunanRumah2_1,
-            style: style_BangunanRumah2_1_0,
-        });
-        bounds_group.addLayer(layer_BangunanRumah2_1);
-        map.addLayer(layer_BangunanRumah2_1);
-        var overlaysTree = [
-            {label: '<img src="legend/BangunanRumah2_1.png" /> BangunanRumah2', layer: layer_BangunanRumah2_1},
-            {label: "Google Satellite Hybrid", layer: layer_GoogleSatelliteHybrid_0, radioGroup: 'bm' },]
-        var lay = L.control.layers.tree(null, overlaysTree,{
-            //namedToggle: true,
-            //selectorBack: false,
-            //closedSymbol: '&#8862; &#x1f5c0;',
-            //openedSymbol: '&#8863; &#x1f5c1;',
-            //collapseAll: 'Collapse all',
-            //expandAll: 'Expand all',
-            collapsed: true,
-        });
-        lay.addTo(map);
-        setBounds();
-        </script>        
-    </body>
+  <footer>
+    &copy; 2024 &nbsp;<span>Ilma Nugraheni</span>&nbsp; · &nbsp;NIM 117230021 &nbsp;·&nbsp; SIG Internet
+  </footer>
+
+</body>
 </html>
